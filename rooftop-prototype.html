@@ -11,7 +11,7 @@
 <body><main class="wrap">
 <header><div><h1>ROOFTOP RUN: LAST TRAIN OUT</h1><div class="sub">A short action-platformer level — ride the train, board the getaway truck, reach the safehouse.</div></div><span class="pill">ORIGINAL PLAYABLE MAP EXPERIMENT</span></header>
 <canvas id="game" width="960" height="540"></canvas>
-<div class="bottom"><div><b>P1</b> A / D move · W jump · E dash · F shoot &nbsp; <b>P2</b> ← / → move · ↑ jump · ↓ dash · / shoot<br>Jump onto the truck roof to ride it across the gap. Shoot crates, grab the boost, avoid the rooftop sparks. Press R to restart. Dash: P1 E · P2 ↓.</div><button id="restart">Restart level</button></div>
+<div class="bottom"><div><b>P1</b> A / D move · W jump · E dash · F shoot &nbsp; <b>P2</b> ← / → move · ↑ jump · ↓ dash · / shoot<br>Jump onto the truck roof to ride it across the gap. Shoot crates, grab the boost, avoid the rooftop sparks. Press R to restart.</div><button id="restart">Restart level</button></div>
 </main>
 <script>
 (()=>{
@@ -67,7 +67,8 @@ function updatePlayer(p,i){
 function update(){
  tick++;train.x=Math.min(70,train.x+train.vx);
  truck.x+=truck.vx*truck.dir;if(truck.x>790)truck.dir=-1;if(truck.x<650)truck.dir=1;
- players.forEach(updatePlayer);\n sparks.forEach(s=>{if(Math.sin(tick/10+s.phase)>-.1){players.forEach(p=>{if(Math.abs((p.x+p.w/2)-(s.x+15))<20&&Math.abs((p.y+p.h)-s.y)<24){p.x=p.checkpointX;p.y=p.checkpointY-p.h;p.vx=0;p.vy=0;p.ride=null}})}});
+ players.forEach(updatePlayer);
+ sparks.forEach(s=>{if(Math.sin(tick/10+s.phase)>-.1){players.forEach(p=>{if(Math.abs((p.x+p.w/2)-(s.x+15))<20&&Math.abs((p.y+p.h)-s.y)<24){p.x=p.checkpointX;p.y=p.checkpointY-p.h;p.vx=0;p.vy=0;p.ride=null}})}});
  shots=shots.filter(s=>s.life-->0&&s.x>camera-30&&s.x<camera+W+30);
  shots.forEach(s=>{s.x+=s.vx;crates.forEach(c=>{if(c.alive&&s.x>c.x&&s.x<c.x+c.w&&s.y>c.y&&s.y<c.y+c.h){c.alive=false;s.life=0;for(let k=0;k<8;k++)particles.push({x:c.x+14,y:c.y+15,vx:(Math.random()-.5)*4,vy:-Math.random()*4,life:28})}})});
  particles=particles.filter(p=>p.life-->0);particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.2});
