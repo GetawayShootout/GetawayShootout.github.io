@@ -49,6 +49,8 @@ function updatePlayer(p,i){
  if(l)p.vx-=.58;if(r)p.vx+=.58;if(!l&&!r)p.vx*=.78;
  p.vx=Math.max(-4.7,Math.min(4.7,p.vx));
  if(keys[p.jump]&&p.ground){p.vy=-11.2;p.ground=false;p.ride=null}
+ if(keys[p.dash]&&p.dashCool<=0){p.vx=(l?-1:1)*10;p.vy=Math.min(p.vy,-1);p.dashCool=95;for(let k=0;k<7;k++)particles.push({x:p.x+p.w/2,y:p.y+15,vx:(Math.random()-.5)*3,vy:(Math.random()-.5)*3,life:18})}
+ if(p.dashCool>0)p.dashCool--;
  if(keys[p.shoot])shoot(p,i);if(p.cool>0)p.cool--;
  p.vy=Math.min(12,p.vy+.52);
  const oldBottom=p.y+p.h;p.x+=p.vx;p.y+=p.vy;p.ground=false;p.ride=null;
