@@ -59,7 +59,7 @@ function updatePlayer(p,i){
  }
  p.x=Math.max(0,Math.min(worldW-p.w,p.x));
  if(p.y>H+80){p.x=train.x+70+i*38;p.y=train.y-p.h;p.vx=0;p.vy=0;p.ground=true;p.ride='train'}
- if(boostTaken&&p.x>1190&&p.x<1340&&p.ground)p.vx*=1.02;
+ if(!boostTaken&&Math.abs((p.x+p.w/2)-1255)<24&&Math.abs((p.y+p.h/2)-274)<48){boostTaken=true;p.vx+=i===0?5:-5;p.vy=-5;for(let k=0;k<12;k++)particles.push({x:1255,y:274,vx:(Math.random()-.5)*5,vy:(Math.random()-.5)*5,life:28})}
  // checkpoint at the middle roof
  if(p.x>900&&p.y>H-10){p.x=930;p.y=310;p.vx=0;p.vy=0}
  if(p.x>1710&&p.y<460)won=true;
@@ -67,11 +67,11 @@ function updatePlayer(p,i){
 function update(){
  tick++;train.x=Math.min(70,train.x+train.vx);
  truck.x+=truck.vx*truck.dir;if(truck.x>790)truck.dir=-1;if(truck.x<650)truck.dir=1;
- players.forEach(updatePlayer);
+ players.forEach(updatePlayer);\n sparks.forEach(s=>{if(Math.sin(tick/10+s.phase)>-.1){players.forEach(p=>{if(Math.abs((p.x+p.w/2)-(s.x+15))<20&&Math.abs((p.y+p.h)-s.y)<24){p.x=930;p.y=320;p.vx=0;p.vy=0;p.ride=null}})}});
  shots=shots.filter(s=>s.life-->0&&s.x>camera-30&&s.x<camera+W+30);
  shots.forEach(s=>{s.x+=s.vx;crates.forEach(c=>{if(c.alive&&s.x>c.x&&s.x<c.x+c.w&&s.y>c.y&&s.y<c.y+c.h){c.alive=false;s.life=0;for(let k=0;k<8;k++)particles.push({x:c.x+14,y:c.y+15,vx:(Math.random()-.5)*4,vy:-Math.random()*4,life:28})}})});
  particles=particles.filter(p=>p.life-->0);particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.2});
- if(players.some(p=>p.x>1110&&p.x<1210)&&!boostTaken)boostTaken=true;
+ 
  const lead=Math.max(...players.map(p=>p.x));camera=Math.max(0,Math.min(worldW-W,lead-350));
 }
 function drawTrain(x){rr(x,train.y,train.w,train.h,8,'#334155');rect(x,train.y,train.w,8,'#94a3b8');for(let k=0;k<3;k++){rr(x+14+k*102,train.y+14,82,33,5,'#0f766e');rect(x+22+k*102,train.y+21,18,18,'#bae6fd');rect(x+49+k*102,train.y+21,18,18,'#bae6fd')}for(let k=0;k<4;k++){ctx.fillStyle='#111827';ctx.beginPath();ctx.arc(x+35+k*78,train.y+train.h,13,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#94a3b8';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x+35+k*78,train.y+train.h,6,0,Math.PI*2);ctx.stroke()}rect(x+train.w-8,train.y+28,8,22,'#fbbf24')}
