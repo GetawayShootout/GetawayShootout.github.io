@@ -11,7 +11,7 @@
 <body><main class="wrap">
 <header><div><h1>ROOFTOP RUN: LAST TRAIN OUT</h1><div class="sub">A short action-platformer level — ride the train, board the getaway truck, reach the safehouse.</div></div><span class="pill">ORIGINAL PLAYABLE MAP EXPERIMENT</span></header>
 <canvas id="game" width="960" height="540"></canvas>
-<div class="bottom"><div><b>P1</b> A / D move · W jump · F shoot &nbsp; <b>P2</b> ← / → move · ↑ jump · / shoot<br>Jump onto the truck roof to ride it across the gap. Shoot crates, grab the boost, avoid the rooftop sparks. Press R to restart.</div><button id="restart">Restart level</button></div>
+<div class="bottom"><div><b>P1</b> A / D move · W jump · E dash · F shoot &nbsp; <b>P2</b> ← / → move · ↑ jump · ↓ dash · / shoot<br>Jump onto the truck roof to ride it across the gap. Shoot crates, grab the boost, avoid the rooftop sparks. Press R to restart. Dash: P1 E · P2 ↓.</div><button id="restart">Restart level</button></div>
 </main>
 <script>
 (()=>{
@@ -33,10 +33,10 @@ const staticPlatforms=[
 const crates=[{x:520,y:354,w:28,h:36,alive:true},{x:1080,y:314,w:28,h:36,alive:true}];
 const sparks=[{x:990,y:334,phase:0},{x:1515,y:374,phase:2}];
 const players=[
-{x:80,y:320,vx:0,vy:0,w:22,h:30,color:'#fb7185',left:'a',right:'d',jump:'w',shoot:'f',spawn:80,ground:false,ride:null,cool:0,score:0},
-{x:125,y:320,vx:0,vy:0,w:22,h:30,color:'#38bdf8',left:'ArrowLeft',right:'ArrowRight',jump:'ArrowUp',shoot:'/',spawn:125,ground:false,ride:null,cool:0,score:0}
+{x:80,y:320,vx:0,vy:0,w:22,h:30,color:'#fb7185',left:'a',right:'d',jump:'w',shoot:'f',dash:'e',spawn:80,ground:false,ride:null,cool:0,dashCool:0,score:0,checkpointX:80,checkpointY:320},
+{x:125,y:320,vx:0,vy:0,w:22,h:30,color:'#38bdf8',left:'ArrowLeft',right:'ArrowRight',jump:'ArrowUp',shoot:'/',dash:'ArrowDown',spawn:125,ground:false,ride:null,cool:0,dashCool:0,score:0,checkpointX:125,checkpointY:320}
 ];
-function reset(){tick=0;camera=0;won=false;shots=[];particles=[];boostTaken=false;train.x=0;truck.x=690;truck.dir=1;crates.forEach(c=>c.alive=true);players.forEach(p=>Object.assign(p,{x:p.spawn,y:320,vx:0,vy:0,ground:false,ride:null,cool:0,score:0}))}
+function reset(){tick=0;camera=0;won=false;shots=[];particles=[];boostTaken=false;train.x=0;truck.x=690;truck.dir=1;crates.forEach(c=>c.alive=true);players.forEach(p=>Object.assign(p,{x:p.spawn,y:320,vx:0,vy:0,ground:false,ride:null,cool:0,dashCool:0,score:0,checkpointX:p.spawn,checkpointY:320}))}
 function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
 function rr(x,y,w,h,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
 function platformList(){return [{x:train.x,y:train.y,w:train.w,h:train.h,kind:'train',vx:train.vx},{x:truck.x,y:truck.y,w:truck.w,h:truck.h,kind:'truck',vx:truck.vx},...staticPlatforms.map(a=>({...a,kind:'roof',vx:0}))]}
@@ -58,7 +58,7 @@ function updatePlayer(p,i){
   }
  }
  p.x=Math.max(0,Math.min(worldW-p.w,p.x));
- if(p.y>H+80){p.x=train.x+70+i*38;p.y=train.y-p.h;p.vx=0;p.vy=0;p.ground=true;p.ride='train'}
+ if(p.y>H+80){p.x=p.checkpointX;p.y=p.checkpointY-p.h;p.vx=0;p.vy=0;p.ground=true;p.ride=null}
  if(!boostTaken&&Math.abs((p.x+p.w/2)-1255)<24&&Math.abs((p.y+p.h/2)-274)<48){boostTaken=true;p.vx+=i===0?5:-5;p.vy=-5;for(let k=0;k<12;k++)particles.push({x:1255,y:274,vx:(Math.random()-.5)*5,vy:(Math.random()-.5)*5,life:28})}
  // checkpoint at the middle roof
  if(p.x>900&&p.y>H-10){p.x=930;p.y=310;p.vx=0;p.vy=0}
@@ -67,7 +67,7 @@ function updatePlayer(p,i){
 function update(){
  tick++;train.x=Math.min(70,train.x+train.vx);
  truck.x+=truck.vx*truck.dir;if(truck.x>790)truck.dir=-1;if(truck.x<650)truck.dir=1;
- players.forEach(updatePlayer);\n sparks.forEach(s=>{if(Math.sin(tick/10+s.phase)>-.1){players.forEach(p=>{if(Math.abs((p.x+p.w/2)-(s.x+15))<20&&Math.abs((p.y+p.h)-s.y)<24){p.x=930;p.y=320;p.vx=0;p.vy=0;p.ride=null}})}});
+ players.forEach(updatePlayer);\n sparks.forEach(s=>{if(Math.sin(tick/10+s.phase)>-.1){players.forEach(p=>{if(Math.abs((p.x+p.w/2)-(s.x+15))<20&&Math.abs((p.y+p.h)-s.y)<24){p.x=p.checkpointX;p.y=p.checkpointY-p.h;p.vx=0;p.vy=0;p.ride=null}})}});
  shots=shots.filter(s=>s.life-->0&&s.x>camera-30&&s.x<camera+W+30);
  shots.forEach(s=>{s.x+=s.vx;crates.forEach(c=>{if(c.alive&&s.x>c.x&&s.x<c.x+c.w&&s.y>c.y&&s.y<c.y+c.h){c.alive=false;s.life=0;for(let k=0;k<8;k++)particles.push({x:c.x+14,y:c.y+15,vx:(Math.random()-.5)*4,vy:-Math.random()*4,life:28})}})});
  particles=particles.filter(p=>p.life-->0);particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.2});
