@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rooftop Rumble — Getaway map concept</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#111827;color:#f8fafc;font-family:system-ui,Segoe UI,sans-serif}body{display:grid;place-items:center;padding:18px}.wrap{width:min(100%,1100px)}header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px}h1{font-size:clamp(20px,3vw,30px);margin:0}.sub{color:#cbd5e1;font-size:13px;margin-top:4px}.tag{border:1px solid #475569;border-radius:999px;padding:6px 10px;font-size:12px;color:#cbd5e1}canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;border:1px solid #475569;border-radius:14px;background:#93c5fd;box-shadow:0 18px 55px #0008}footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#cbd5e1;font-size:13px;margin-top:12px}.keys{line-height:1.7}button{background:#fbbf24;border:0;border-radius:9px;padding:9px 14px;font-weight:800;cursor:pointer;color:#1f2937}
+</style>
+</head>
+<body><main class="wrap">
+<header><div><h1>ROOFTOP RUMBLE</h1><div class="sub">A lightweight, playable rooftop-level prototype</div></div><span class="tag">EXPERIMENTAL MAP PREVIEW · NOT YET IN THE ORIGINAL GAME</span></header>
+<canvas id="game" width="960" height="540" aria-label="Rooftop platform game"></canvas>
+<footer><div class="keys"><b>Player 1:</b> A / D move · W jump &nbsp; <b>Player 2:</b> ← / → move · ↑ jump<br>Race to the glowing exit on the far-right roof. Falling sends you back to the last rooftop.</div><button id="reset">Restart round</button></footer>
+</main>
+<script>
+(()=>{
+const c=document.getElementById('game'),ctx=c.getContext('2d'),W=960,H=540;
+const platforms=[
+{x:0,y:440,w:205,h:100},{x:250,y:385,w:145,h:155},{x:440,y:330,w:150,h:210},
+{x:635,y:390,w:130,h:150},{x:810,y:315,w:150,h:225},
+{x:165,y:270,w:85,h:18},{x:390,y:230,w:100,h:18},{x:590,y:265,w:90,h:18},{x:745,y:205,w:100,h:18}
+];
+const players=[
+{x:45,y:385,vx:0,vy:0,color:'#fb7185',left:'a',right:'d',jump:'w',ground:false,spawn:45},
+{x:85,y:385,vx:0,vy:0,color:'#38bdf8',left:'ArrowLeft',right:'ArrowRight',jump:'ArrowUp',ground:false,spawn:85}
+];
+let keys={},winner=0,elapsed=0;
+onkeydown=e=>{keys[e.key]=true;if(['ArrowUp','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key==='r'||e.key==='R')reset()};
+onkeyup=e=>keys[e.key]=false;
+document.getElementById('reset').onclick=reset;
+function reset(){players.forEach((p,i)=>Object.assign(p,{x:p.spawn,y:385,vx:0,vy:0,ground:false}));winner=0;elapsed=0}
+function roundRect(x,y,w,h,r,fill){ctx.fillStyle=fill;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function update(p){
+ if(winner)return;
+ const l=!!keys[p.left],r=!!keys[p.right];
+ if(l)p.vx-=.55;if(r)p.vx+=.55;if(!l&&!r)p.vx*=.82;
+ p.vx=Math.max(-5,Math.min(5,p.vx));
+ if(keys[p.jump]&&p.ground){p.vy=-11.8;p.ground=false}
+ p.vy=Math.min(13,p.vy+.52);
+ let oldY=p.y;p.x+=p.vx;p.y+=p.vy;p.ground=false;
+ for(const a of platforms){
+  if(p.x+13>a.x&&p.x-13<a.x+a.w&&oldY+14<=a.y&&p.y+14>=a.y&&p.vy>=0){p.y=a.y-14;p.vy=0;p.ground=true}
+ }
+ p.x=Math.max(13,Math.min(W-13,p.x));
+ if(p.y>H+60){p.x=p.spawn;p.y=385;p.vx=0;p.vy=0}
+}
+function draw(){
+ const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#60a5fa');g.addColorStop(1,'#fbcfe8');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ // distant skyline
+ for(let i=0;i<18;i++){let x=i*58-10,h=75+(i*37%95);ctx.fillStyle=i%2?'#64748b':'#475569';ctx.fillRect(x,330-h,42,h);ctx.fillStyle='#fde68a';for(let y=345-h;y<320;y+=19)for(let xx=x+8;xx<x+36;xx+=15)ctx.fillRect(xx,y,5,7)}
+ ctx.fillStyle='#fef3c7';ctx.beginPath();ctx.arc(815,92,34,0,Math.PI*2);ctx.fill();
+ // rooftop platforms
+ platforms.forEach((a,i)=>{roundRect(a.x,a.y,a.w,a.h,5,'#334155');ctx.fillStyle='#64748b';ctx.fillRect(a.x,a.y,a.w,7);if(a.h>30){ctx.fillStyle='#1e293b';for(let x=a.x+18;x<a.x+a.w-10;x+=38)ctx.fillRect(x,a.y+25,18,30)}});
+ // rooftop props
+ roundRect(105,400,36,40,6,'#f59e0b');roundRect(284,345,48,40,7,'#0f766e');roundRect(478,290,45,40,6,'#f97316');roundRect(662,355,42,35,6,'#0f766e');
+ // antenna and exit beacon
+ ctx.strokeStyle='#334155';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(875,315);ctx.lineTo(875,255);ctx.stroke();ctx.fillStyle='#fef08a';ctx.beginPath();ctx.arc(875,245,11+Math.sin(elapsed/9)*3,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#14532d';ctx.font='bold 14px system-ui';ctx.fillText('FINISH',840,295);
+ players.forEach((p,i)=>{ctx.fillStyle='#0f172a';ctx.beginPath();ctx.ellipse(p.x,p.y+14,15,4,0,0,Math.PI*2);ctx.fill();roundRect(p.x-11,p.y-13,22,27,7,p.color);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(p.x+4,p.y-5,3,0,Math.PI*2);ctx.fill();ctx.fillStyle='#0f172a';ctx.font='bold 11px system-ui';ctx.fillText('P'+(i+1),p.x-7,p.y-19)});
+ if(players.some(p=>p.x>850&&p.y<390))winner=players[0].x>850?1:2;
+ if(winner){ctx.fillStyle='#0f172acc';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold 38px system-ui';ctx.fillText('PLAYER '+winner+' WINS!',W/2,H/2);ctx.font='17px system-ui';ctx.fillText('Press R or Restart round',W/2,H/2+35);ctx.textAlign='left'}
+}
+function loop(){elapsed++;players.forEach(update);draw();requestAnimationFrame(loop)}loop();
+})();
+</script></body></html>
