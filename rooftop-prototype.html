@@ -3,64 +3,113 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rooftop Rumble — Getaway map concept</title>
+<title>Rooftop Run — Getaway Shootout map test</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;height:100%;background:#111827;color:#f8fafc;font-family:system-ui,Segoe UI,sans-serif}body{display:grid;place-items:center;padding:18px}.wrap{width:min(100%,1100px)}header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px}h1{font-size:clamp(20px,3vw,30px);margin:0}.sub{color:#cbd5e1;font-size:13px;margin-top:4px}.tag{border:1px solid #475569;border-radius:999px;padding:6px 10px;font-size:12px;color:#cbd5e1}canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;border:1px solid #475569;border-radius:14px;background:#93c5fd;box-shadow:0 18px 55px #0008}footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#cbd5e1;font-size:13px;margin-top:12px}.keys{line-height:1.7}button{background:#fbbf24;border:0;border-radius:9px;padding:9px 14px;font-weight:800;cursor:pointer;color:#1f2937}
+*{box-sizing:border-box}body{margin:0;background:#111827;color:#f8fafc;font:14px system-ui,Segoe UI,sans-serif;min-height:100vh;display:grid;place-items:center;padding:14px}.wrap{width:min(1100px,100%)}header{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 10px}h1{font-size:clamp(20px,3vw,29px);margin:0;letter-spacing:.04em}.sub{color:#cbd5e1;font-size:12px;margin-top:3px}.pill{border:1px solid #64748b;border-radius:99px;padding:6px 10px;color:#cbd5e1;font-size:11px}canvas{width:100%;height:auto;display:block;border:1px solid #475569;border-radius:12px;background:#93c5fd;box-shadow:0 16px 50px #0008}.bottom{display:flex;justify-content:space-between;gap:14px;align-items:center;flex-wrap:wrap;margin-top:10px;color:#cbd5e1;font-size:12px;line-height:1.6}.bottom b{color:#fff}button{border:0;border-radius:8px;background:#fbbf24;color:#1f2937;font-weight:800;padding:9px 13px;cursor:pointer}
 </style>
 </head>
 <body><main class="wrap">
-<header><div><h1>ROOFTOP RUMBLE</h1><div class="sub">A lightweight, playable rooftop-level prototype</div></div><span class="tag">EXPERIMENTAL MAP PREVIEW · NOT YET IN THE ORIGINAL GAME</span></header>
-<canvas id="game" width="960" height="540" aria-label="Rooftop platform game"></canvas>
-<footer><div class="keys"><b>Player 1:</b> A / D move · W jump &nbsp; <b>Player 2:</b> ← / → move · ↑ jump<br>Race to the glowing exit on the far-right roof. Falling sends you back to the last rooftop.</div><button id="reset">Restart round</button></footer>
+<header><div><h1>ROOFTOP RUN: LAST TRAIN OUT</h1><div class="sub">A short action-platformer level — ride the train, board the getaway truck, reach the safehouse.</div></div><span class="pill">ORIGINAL PLAYABLE MAP EXPERIMENT</span></header>
+<canvas id="game" width="960" height="540"></canvas>
+<div class="bottom"><div><b>P1</b> A / D move · W jump · F shoot &nbsp; <b>P2</b> ← / → move · ↑ jump · / shoot<br>Jump onto the truck roof to ride it across the gap. Shoot crates, grab the boost, avoid the rooftop sparks. Press R to restart.</div><button id="restart">Restart level</button></div>
 </main>
 <script>
 (()=>{
-const c=document.getElementById('game'),ctx=c.getContext('2d'),W=960,H=540;
-const platforms=[
-{x:0,y:440,w:205,h:100},{x:250,y:385,w:145,h:155},{x:440,y:330,w:150,h:210},
-{x:635,y:390,w:130,h:150},{x:810,y:315,w:150,h:225},
-{x:165,y:270,w:85,h:18},{x:390,y:230,w:100,h:18},{x:590,y:265,w:90,h:18},{x:745,y:205,w:100,h:18}
-];
-const players=[
-{x:45,y:385,vx:0,vy:0,color:'#fb7185',left:'a',right:'d',jump:'w',ground:false,spawn:45},
-{x:85,y:385,vx:0,vy:0,color:'#38bdf8',left:'ArrowLeft',right:'ArrowRight',jump:'ArrowUp',ground:false,spawn:85}
-];
-let keys={},winner=0,elapsed=0;
-onkeydown=e=>{keys[e.key]=true;if(['ArrowUp','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key==='r'||e.key==='R')reset()};
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),W=960,H=540,worldW=1900;
+const keys={};let tick=0,camera=0,won=false,shots=[],particles=[],boostTaken=false;
+onkeydown=e=>{keys[e.key]=true;if(['ArrowLeft','ArrowRight','ArrowUp',' '].includes(e.key))e.preventDefault();if(e.key.toLowerCase()==='r')reset()};
 onkeyup=e=>keys[e.key]=false;
-document.getElementById('reset').onclick=reset;
-function reset(){players.forEach((p,i)=>Object.assign(p,{x:p.spawn,y:385,vx:0,vy:0,ground:false}));winner=0;elapsed=0}
-function roundRect(x,y,w,h,r,fill){ctx.fillStyle=fill;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
-function update(p){
- if(winner)return;
+document.getElementById('restart').onclick=reset;
+const train={x:0,y:350,w:330,h:86,vx:.32};
+const truck={x:690,y:385,w:150,h:64,vx:1.25,dir:1};
+const staticPlatforms=[
+{x:380,y:390,w:215,h:150,type:'roof'},
+{x:925,y:350,w:240,h:190,type:'roof'},
+{x:1190,y:305,w:150,h:18,type:'ledge'},
+{x:1390,y:390,w:390,h:150,type:'roof'},
+{x:480,y:330,w:82,h:16,type:'awning'},
+{x:1010,y:275,w:95,h:16,type:'awning'}
+];
+const crates=[{x:520,y:354,w:28,h:36,alive:true},{x:1080,y:314,w:28,h:36,alive:true}];
+const sparks=[{x:990,y:334,phase:0},{x:1515,y:374,phase:2}];
+const players=[
+{x:80,y:320,vx:0,vy:0,w:22,h:30,color:'#fb7185',left:'a',right:'d',jump:'w',shoot:'f',spawn:80,ground:false,ride:null,cool:0,score:0},
+{x:125,y:320,vx:0,vy:0,w:22,h:30,color:'#38bdf8',left:'ArrowLeft',right:'ArrowRight',jump:'ArrowUp',shoot:'/',spawn:125,ground:false,ride:null,cool:0,score:0}
+];
+function reset(){tick=0;camera=0;won=false;shots=[];particles=[];boostTaken=false;train.x=0;truck.x=690;truck.dir=1;crates.forEach(c=>c.alive=true);players.forEach(p=>Object.assign(p,{x:p.spawn,y:320,vx:0,vy:0,ground:false,ride:null,cool:0,score:0}))}
+function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
+function rr(x,y,w,h,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function platformList(){return [{x:train.x,y:train.y,w:train.w,h:train.h,kind:'train',vx:train.vx},{x:truck.x,y:truck.y,w:truck.w,h:truck.h,kind:'truck',vx:truck.vx},...staticPlatforms.map(a=>({...a,kind:'roof',vx:0}))]}
+function shoot(p,i){if(p.cool>0)return;p.cool=24;shots.push({x:p.x+(i===0?13:-13),y:p.y+12,vx:i===0?7:-7,owner:i,life:75})}
+function updatePlayer(p,i){
+ if(won)return;
+ const wasRide=p.ride;
+ if(wasRide){const old=wasRide==='train'?train:truck;p.x+=old.vx}
  const l=!!keys[p.left],r=!!keys[p.right];
- if(l)p.vx-=.55;if(r)p.vx+=.55;if(!l&&!r)p.vx*=.82;
- p.vx=Math.max(-5,Math.min(5,p.vx));
- if(keys[p.jump]&&p.ground){p.vy=-11.8;p.ground=false}
- p.vy=Math.min(13,p.vy+.52);
- let oldY=p.y;p.x+=p.vx;p.y+=p.vy;p.ground=false;
- for(const a of platforms){
-  if(p.x+13>a.x&&p.x-13<a.x+a.w&&oldY+14<=a.y&&p.y+14>=a.y&&p.vy>=0){p.y=a.y-14;p.vy=0;p.ground=true}
+ if(l)p.vx-=.58;if(r)p.vx+=.58;if(!l&&!r)p.vx*=.78;
+ p.vx=Math.max(-4.7,Math.min(4.7,p.vx));
+ if(keys[p.jump]&&p.ground){p.vy=-11.2;p.ground=false;p.ride=null}
+ if(keys[p.shoot])shoot(p,i);if(p.cool>0)p.cool--;
+ p.vy=Math.min(12,p.vy+.52);
+ const oldBottom=p.y+p.h;p.x+=p.vx;p.y+=p.vy;p.ground=false;p.ride=null;
+ for(const a of platformList()){
+  if(p.x+p.w>a.x&&p.x<a.x+a.w&&oldBottom<=a.y+7&&p.y+p.h>=a.y&&p.vy>=0){
+   p.y=a.y-p.h;p.vy=0;p.ground=true;p.ride=(a.kind==='train'||a.kind==='truck')?a.kind:null;
+  }
  }
- p.x=Math.max(13,Math.min(W-13,p.x));
- if(p.y>H+60){p.x=p.spawn;p.y=385;p.vx=0;p.vy=0}
+ p.x=Math.max(0,Math.min(worldW-p.w,p.x));
+ if(p.y>H+80){p.x=train.x+70+i*38;p.y=train.y-p.h;p.vx=0;p.vy=0;p.ground=true;p.ride='train'}
+ if(boostTaken&&p.x>1190&&p.x<1340&&p.ground)p.vx*=1.02;
+ // checkpoint at the middle roof
+ if(p.x>900&&p.y>H-10){p.x=930;p.y=310;p.vx=0;p.vy=0}
+ if(p.x>1710&&p.y<460)won=true;
 }
+function update(){
+ tick++;train.x=Math.min(70,train.x+train.vx);
+ truck.x+=truck.vx*truck.dir;if(truck.x>790)truck.dir=-1;if(truck.x<650)truck.dir=1;
+ players.forEach(updatePlayer);
+ shots=shots.filter(s=>s.life-->0&&s.x>camera-30&&s.x<camera+W+30);
+ shots.forEach(s=>{s.x+=s.vx;crates.forEach(c=>{if(c.alive&&s.x>c.x&&s.x<c.x+c.w&&s.y>c.y&&s.y<c.y+c.h){c.alive=false;s.life=0;for(let k=0;k<8;k++)particles.push({x:c.x+14,y:c.y+15,vx:(Math.random()-.5)*4,vy:-Math.random()*4,life:28})}})});
+ particles=particles.filter(p=>p.life-->0);particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.2});
+ if(players.some(p=>p.x>1110&&p.x<1210)&&!boostTaken)boostTaken=true;
+ const lead=Math.max(...players.map(p=>p.x));camera=Math.max(0,Math.min(worldW-W,lead-350));
+}
+function drawTrain(x){rr(x,train.y,train.w,train.h,8,'#334155');rect(x,train.y,train.w,8,'#94a3b8');for(let k=0;k<3;k++){rr(x+14+k*102,train.y+14,82,33,5,'#0f766e');rect(x+22+k*102,train.y+21,18,18,'#bae6fd');rect(x+49+k*102,train.y+21,18,18,'#bae6fd')}for(let k=0;k<4;k++){ctx.fillStyle='#111827';ctx.beginPath();ctx.arc(x+35+k*78,train.y+train.h,13,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#94a3b8';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x+35+k*78,train.y+train.h,6,0,Math.PI*2);ctx.stroke()}rect(x+train.w-8,train.y+28,8,22,'#fbbf24')}
+function drawTruck(x){rr(x,truck.y+14,truck.w,truck.h-14,8,'#b91c1c');rr(x+22,truck.y,88,27,6,'#ef4444');rect(x+31,truck.y+5,27,15,'#bae6fd');rect(x+67,truck.y+5,28,15,'#bae6fd');for(let k of [28,119]){ctx.fillStyle='#111827';ctx.beginPath();ctx.arc(x+k,truck.y+truck.h,13,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#cbd5e1';ctx.lineWidth=3;ctx.stroke()}}
 function draw(){
- const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#60a5fa');g.addColorStop(1,'#fbcfe8');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
- // distant skyline
- for(let i=0;i<18;i++){let x=i*58-10,h=75+(i*37%95);ctx.fillStyle=i%2?'#64748b':'#475569';ctx.fillRect(x,330-h,42,h);ctx.fillStyle='#fde68a';for(let y=345-h;y<320;y+=19)for(let xx=x+8;xx<x+36;xx+=15)ctx.fillRect(xx,y,5,7)}
- ctx.fillStyle='#fef3c7';ctx.beginPath();ctx.arc(815,92,34,0,Math.PI*2);ctx.fill();
- // rooftop platforms
- platforms.forEach((a,i)=>{roundRect(a.x,a.y,a.w,a.h,5,'#334155');ctx.fillStyle='#64748b';ctx.fillRect(a.x,a.y,a.w,7);if(a.h>30){ctx.fillStyle='#1e293b';for(let x=a.x+18;x<a.x+a.w-10;x+=38)ctx.fillRect(x,a.y+25,18,30)}});
- // rooftop props
- roundRect(105,400,36,40,6,'#f59e0b');roundRect(284,345,48,40,7,'#0f766e');roundRect(478,290,45,40,6,'#f97316');roundRect(662,355,42,35,6,'#0f766e');
- // antenna and exit beacon
- ctx.strokeStyle='#334155';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(875,315);ctx.lineTo(875,255);ctx.stroke();ctx.fillStyle='#fef08a';ctx.beginPath();ctx.arc(875,245,11+Math.sin(elapsed/9)*3,0,Math.PI*2);ctx.fill();
- ctx.fillStyle='#14532d';ctx.font='bold 14px system-ui';ctx.fillText('FINISH',840,295);
- players.forEach((p,i)=>{ctx.fillStyle='#0f172a';ctx.beginPath();ctx.ellipse(p.x,p.y+14,15,4,0,0,Math.PI*2);ctx.fill();roundRect(p.x-11,p.y-13,22,27,7,p.color);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(p.x+4,p.y-5,3,0,Math.PI*2);ctx.fill();ctx.fillStyle='#0f172a';ctx.font='bold 11px system-ui';ctx.fillText('P'+(i+1),p.x-7,p.y-19)});
- if(players.some(p=>p.x>850&&p.y<390))winner=players[0].x>850?1:2;
- if(winner){ctx.fillStyle='#0f172acc';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold 38px system-ui';ctx.fillText('PLAYER '+winner+' WINS!',W/2,H/2);ctx.font='17px system-ui';ctx.fillText('Press R or Restart round',W/2,H/2+35);ctx.textAlign='left'}
+ const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#38bdf8');sky.addColorStop(.72,'#fbbf24');sky.addColorStop(1,'#fb923c');rect(0,0,W,H,'#60a5fa');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ ctx.save();ctx.translate(-camera*.35,0);
+ // skyline silhouette
+ for(let n=0;n<34;n++){let x=n*72-30,h=95+(n*47%150);rect(x,315-h,55,h,n%2?'#64748b':'#475569');for(let y=330-h;y<310;y+=22)for(let xx=x+10;xx<x+48;xx+=18)rect(xx,y,7,9,'#fde68a')}
+ // sunset
+ ctx.fillStyle='#fef3c7';ctx.beginPath();ctx.arc(1510,105,43,0,Math.PI*2);ctx.fill();
+ ctx.restore();
+ ctx.save();ctx.translate(-camera,0);
+ // track below the train
+ rect(0,444,worldW,96,'#334155');for(let x=0;x<worldW;x+=42)rect(x,458,25,8,'#94a3b8');rect(0,486,worldW,5,'#64748b');
+ drawTrain(train.x);drawTruck(truck.x);
+ staticPlatforms.forEach((a,i)=>{rr(a.x,a.y,a.w,a.h,4,'#334155');rect(a.x,a.y,a.w,8,'#94a3b8');if(a.h>30){for(let x=a.x+18;x<a.x+a.w-12;x+=42){rect(x,a.y+34,23,34,'#1e293b');rect(x+5,a.y+40,5,8,'#fbbf24')}}});
+ // ladder and rooftop dressing
+ rect(342,392,7,52,'#fbbf24');rect(360,392,7,52,'#fbbf24');for(let y=400;y<444;y+=12)rect(342,y,25,3,'#fbbf24');
+ rr(435,355,38,35,4,'#a16207');rect(442,363,24,4,'#fcd34d');
+ rr(1025,315,36,35,4,'#a16207');rect(1032,323,22,4,'#fcd34d');
+ // boost pickup
+ if(!boostTaken){ctx.fillStyle='#fde047';ctx.beginPath();ctx.arc(1255,274,12+Math.sin(tick/7)*3,0,Math.PI*2);ctx.fill();ctx.fillStyle='#713f12';ctx.font='bold 16px system-ui';ctx.fillText('⚡',1247,280)}
+ // rooftop electrical sparks
+ sparks.forEach(s=>{let active=Math.sin(tick/10+s.phase)>-.1;rect(s.x,s.y,30,5,'#475569');if(active){ctx.strokeStyle='#fde047';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(s.x+15,s.y);ctx.lineTo(s.x+6,s.y-15);ctx.lineTo(s.x+22,s.y-28);ctx.stroke()}});
+ // crates
+ crates.forEach(c=>{if(c.alive){rr(c.x,c.y,c.w,c.h,3,'#a16207');ctx.strokeStyle='#fcd34d';ctx.lineWidth=3;ctx.strokeRect(c.x+4,c.y+4,c.w-8,c.h-8)}});
+ // safehouse sign and flag
+ rr(1725,333,40,57,5,'#14532d');rect(1743,300,4,34,'#334155');ctx.fillStyle='#fef08a';ctx.beginPath();ctx.moveTo(1747,301);ctx.lineTo(1780,310);ctx.lineTo(1747,320);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 13px system-ui';ctx.fillText('EXIT',1729,366);
+ shots.forEach(s=>{ctx.fillStyle='#fef08a';ctx.beginPath();ctx.arc(s.x,s.y,4,0,Math.PI*2);ctx.fill()});
+ particles.forEach(p=>{ctx.globalAlpha=p.life/28;rect(p.x,p.y,5,5,'#fbbf24');ctx.globalAlpha=1});
+ players.forEach((p,i)=>{ctx.fillStyle='#0f172a';ctx.beginPath();ctx.ellipse(p.x+p.w/2,p.y+p.h+2,13,4,0,0,Math.PI*2);ctx.fill();rr(p.x,p.y,p.w,p.h,6,p.color);rr(p.x+4,p.y+5,14,9,3,'#f8fafc');rect(p.x+15,p.y+8,3,3,'#0f172a');rect(p.x+4,p.y+22,5,8,'#1e293b');rect(p.x+14,p.y+22,5,8,'#1e293b');ctx.fillStyle='#fff';ctx.font='bold 11px system-ui';ctx.fillText('P'+(i+1),p.x-1,p.y-6)});
+ ctx.restore();
+ // HUD
+ rr(14,13,275,58,9,'#0f172dcc');ctx.fillStyle='#fff';ctx.font='bold 13px system-ui';ctx.fillText('OBJECTIVE: ESCAPE TO THE SAFEHOUSE',26,34);ctx.font='11px system-ui';ctx.fillStyle='#fde68a';ctx.fillText('1  RIDE THE TRAIN  →  2  BOARD THE TRUCK  →  3  ESCAPE',26,54);
+ rr(760,13,185,34,8,'#0f172dcc');rect(771,27,145*(Math.max(...players.map(p=>p.x))/worldW),7,'#fbbf24');ctx.fillStyle='#fff';ctx.font='10px system-ui';ctx.fillText('ROUTE PROGRESS',771,23);
+ if(won){ctx.fillStyle='#0f172ad9';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.fillStyle='#fef08a';ctx.font='bold 42px system-ui';ctx.fillText('GETAWAY!',W/2,H/2-12);ctx.fillStyle='#fff';ctx.font='16px system-ui';ctx.fillText('You made it to the safehouse. Press R to run it again.',W/2,H/2+25);ctx.textAlign='left'}
 }
-function loop(){elapsed++;players.forEach(update);draw();requestAnimationFrame(loop)}loop();
+function loop(){update();draw();requestAnimationFrame(loop)}loop();
 })();
 </script></body></html>
