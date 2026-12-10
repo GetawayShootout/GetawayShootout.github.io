@@ -131,3 +131,60 @@ The preserved notes do not contain:
 - proof that a modified UnityFS bundle can be rebuilt and loaded by this game.
 
 Claude should recover any remaining details from the Codespaces workspace, shell history (if it still exists), installed tools, and repository files. If the shell history is unavailable, state that clearly rather than inventing a transcript.
+
+---
+
+# Session 2 - Claude's technical investigation and the new map (Map_Scrapyard)
+
+Everything below was done by Claude in **its own sandbox** on a fresh clone of `add-playable-maps` (HEAD `7c2ccaa`),
+not in the user's Codespace, so the Codespace shell history was not available. Commands that were run through the
+logging helper are recorded verbatim with their full output in
+`investigation-logs/claude-session-2026-11-27.md` (sandbox clock; one oversized `BuildSettings` dump was replaced by a
+marked placeholder). Some runs were made through helper scripts (`tools/analysis/try.sh`, `play.py`) and a few quick
+checks were typed directly; those are described here instead of transcribed. This is not a complete terminal transcript.
+
+## 1. Verified against the repository
+- Branch `add-playable-maps` = `main` (`904f445`) + 6 prototype commits + the investigation-log commit (`7c2ccaa`).
+- No `Assets/`, `ProjectSettings/`, `.unity`, `.cs` or `.prefab` files: only the compiled `Build/` folder.
+- Original build files were backed up with checksums (`backups/original-build/SHA256SUMS.txt`). `GetawayShootoutPoki.data.unityweb`
+  = `1045b72d996bc01f8e40b8ff70cf45e51f037287af31e6c97aa72e2c0d95b6d7`, unchanged after all experiments.
+
+## 2. Corrections / additions to the earlier findings
+| earlier note | verified result |
+|---|---|
+| ".data.unityweb is compressed" | **Not compressed.** Magic bytes are `UnityWebData1.0`; the wasm is a raw module. Only `data.unity3d` inside is a (LZ4-style) UnityFS bundle. |
+| 9 container entries | confirmed: unity_default_resources, machine.config, global-metadata.dat, boot.config, data.unity3d, resources.resource, sharedassets0/1/2.resource |
+| ~5,252 objects | confirmed (UnityPy 1.25.4). It is a **2D** game (SpriteRenderer, BoxCollider2D, Rigidbody2D, effectors) |
+| "MonoBehaviour type-tree info stripped" | confirmed, but class names come from `MonoScript`, and **field names** come from `global-metadata.dat` (metadata v24, typedef stride 92 B, field stride 12 B) |
+| scenes unknown | `Menu` (level0), `Game` (level1), `Character Unlock` (level2) |
+| `Map_Tower/Train/Town/Street` | prefab roots in `sharedassets1.assets` (GameObject ids 434 / 326 / 343 / 813); `Map_Tower` is additionally embedded in the Menu scene as backdrop |
+
+## 3. How maps are loaded (new finding)
+`Gamemanager` (MonoBehaviour pid 520 in level1, 460 bytes of field data) holds `Map[] maps` at byte offset 308:
+`int count (=4)` followed by 4 x PPtr `{int fileID=3, int64 pathID}` -> Town, Street, Train, Tower.
+Growing that array to 5 and adding a prefab is enough: the game rotated through all five maps in a test session
+(Scrapyard, Town, Street, Train, Tower). The game's string literals contain no map names, so naming is free.
+Other findings: map prefab scripts are `StartPlayers`, `WaypointManager`/`Waypoint` (AI chain + progress bar),
+`PowerUpBox`, `Paralax` (backgrounds on layers 9/10 for the two split-screen cameras), `TransportationObj`, `Zipline`, `Elevator`.
+Tags: 20001 = death trigger, 20002 = power-up, 20003 = zipline. Player = one `Rigidbody2D` (mass 1, gravity scale 1.5).
+
+## 4. Technical pitfalls found (useful if you extend this)
+- A cloned `ObjectReader` re-reads the **original** bytes on `.read()`; give each clone its own reader (see `Mod.set_data`).
+  This caused a "clone destroyed during creation" crash in my first rename experiment (diagnosed by controlled A/B builds).
+- Typetree round-trip was verified byte-identical for GameObject, Transform, SpriteRenderer, BoxCollider2D,
+  SurfaceEffector2D, AreaEffector2D, Rigidbody2D, PhysicsMaterial2D, so editing those via typetree is safe.
+- `MonoBehaviour` data can only be copied as raw bytes (PPtr remap by scan), never re-typed.
+- The `--debug-start` experiment (moving StartSpot/Mid) did **not** move the spawn point.
+
+## 5. Result
+`tools/build_map.py` -> `Build/GetawayShootoutScrapyard.data.unityweb` (+ `.json`), played via `scrapyard.html`.
+Design, mechanics, tuning values and the verified / not-verified list are in `docs/SCRAPYARD_LAUNCH.md`.
+Not verified: visible trampoline bounce and roof-belt boost in isolation; any human play-test on a real GPU.
+
+## 6. Reproduce
+```bash
+pip install UnityPy
+python3 tools/build_map.py               # 5-map build
+python3 tools/build_map.py --only-new    # test build: Scrapyard is the only map
+python3 -m http.server 8000              # then open /scrapyard.html
+```
